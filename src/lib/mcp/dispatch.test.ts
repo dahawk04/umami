@@ -16,7 +16,18 @@ describe('MCP dispatch table', () => {
     expect(matchDispatchRoute('DELETE', '/api/websites/abc')).toBeNull();
   });
 
-  test('exposes saved definitions and performance as GET only', () => {
+  test('exposes goal and funnel writes for the definition tools', () => {
+    for (const kind of ['goals', 'funnels']) {
+      expect(matchDispatchRoute('POST', `/api/websites/abc/${kind}`)).not.toBeNull();
+      expect(matchDispatchRoute('POST', `/api/websites/abc/${kind}/def`)?.params).toMatchObject({
+        websiteId: 'abc',
+      });
+      expect(matchDispatchRoute('DELETE', `/api/websites/abc/${kind}/def`)).not.toBeNull();
+      expect(matchDispatchRoute('GET', `/api/websites/abc/${kind}/def`)).toBeNull();
+    }
+  });
+
+  test('keeps other saved definitions and performance GET only', () => {
     expect(matchDispatchRoute('GET', '/api/websites/abc/funnels/def/stats')?.params).toEqual({
       websiteId: 'abc',
       funnelId: 'def',
@@ -26,12 +37,11 @@ describe('MCP dispatch table', () => {
       goalId: 'def',
     });
 
-    for (const path of ['goals', 'funnels', 'segments', 'annotations', 'performance/stats']) {
+    for (const path of ['segments', 'annotations', 'performance/stats']) {
       expect(matchDispatchRoute('GET', `/api/websites/abc/${path}`)).not.toBeNull();
       expect(matchDispatchRoute('POST', `/api/websites/abc/${path}`)).toBeNull();
     }
 
-    expect(matchDispatchRoute('GET', '/api/websites/abc/goals/def')).toBeNull();
     expect(matchDispatchRoute('DELETE', '/api/websites/abc/segments/def')).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ type RouteHandler = (request: Request, context: { params: Promise<any> }) => Pro
 type RouteModule = Partial<Record<'GET' | 'POST' | 'PUT' | 'DELETE', RouteHandler>>;
 
 export interface DispatchRoute {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'DELETE';
   path: `/api/${string}`;
   load: () => Promise<RouteModule>;
 }
@@ -152,6 +152,38 @@ export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
     method: 'GET',
     path: '/api/websites/{websiteId}/goals/{goalId}/stats',
     load: () => import('@/app/api/websites/[websiteId]/goals/[goalId]/stats/route'),
+  },
+  // Write routes for the create/update/delete goal and funnel tools. The route handlers
+  // still run canUpdateWebsite, so access is the same as in the dashboard.
+  {
+    method: 'POST',
+    path: '/api/websites/{websiteId}/goals',
+    load: () => import('@/app/api/websites/[websiteId]/goals/route'),
+  },
+  {
+    method: 'POST',
+    path: '/api/websites/{websiteId}/goals/{goalId}',
+    load: () => import('@/app/api/websites/[websiteId]/goals/[goalId]/route'),
+  },
+  {
+    method: 'DELETE',
+    path: '/api/websites/{websiteId}/goals/{goalId}',
+    load: () => import('@/app/api/websites/[websiteId]/goals/[goalId]/route'),
+  },
+  {
+    method: 'POST',
+    path: '/api/websites/{websiteId}/funnels',
+    load: () => import('@/app/api/websites/[websiteId]/funnels/route'),
+  },
+  {
+    method: 'POST',
+    path: '/api/websites/{websiteId}/funnels/{funnelId}',
+    load: () => import('@/app/api/websites/[websiteId]/funnels/[funnelId]/route'),
+  },
+  {
+    method: 'DELETE',
+    path: '/api/websites/{websiteId}/funnels/{funnelId}',
+    load: () => import('@/app/api/websites/[websiteId]/funnels/[funnelId]/route'),
   },
   {
     method: 'GET',
