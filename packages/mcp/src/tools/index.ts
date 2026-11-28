@@ -18,7 +18,14 @@ import { getWebsiteMetrics } from './metrics';
 import { getPerformance } from './performance';
 import { getRealtime } from './realtime';
 import { getRevenue, runAttribution, runFunnel, runJourney, runRetention } from './reports';
-import { listSegments } from './segments';
+import {
+  createCohort,
+  createSegment,
+  deleteSegment,
+  listSegments,
+  updateCohort,
+  updateSegment,
+} from './segments';
 import { getSession } from './session';
 import { getSessionStats } from './session-stats';
 import { getSessions } from './sessions';
@@ -57,7 +64,7 @@ export const reportTools: AnyToolDefinition[] = [
   getPerformance,
 ];
 
-/** Tools that create, change or delete saved goals and funnels. */
+/** Tools that create, change or delete saved goals, funnels, segments and cohorts. */
 export const writeTools: AnyToolDefinition[] = [
   createGoal,
   updateGoal,
@@ -65,15 +72,23 @@ export const writeTools: AnyToolDefinition[] = [
   createFunnel,
   updateFunnel,
   deleteFunnel,
+  createSegment,
+  updateSegment,
+  createCohort,
+  updateCohort,
+  deleteSegment,
 ];
 
 export const allTools: AnyToolDefinition[] = [...coreTools, ...reportTools, ...writeTools];
 
 export {
+  createCohort,
   createFunnel,
   createGoal,
+  createSegment,
   deleteFunnel,
   deleteGoal,
+  deleteSegment,
   getAnnotations,
   getEventProperties,
   getEventSeries,
@@ -97,6 +112,8 @@ export {
   runFunnel,
   runJourney,
   runRetention,
+  updateCohort,
   updateFunnel,
   updateGoal,
+  updateSegment,
 };

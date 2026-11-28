@@ -190,6 +190,22 @@ export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
     path: '/api/websites/{websiteId}/segments',
     load: () => import('@/app/api/websites/[websiteId]/segments/route'),
   },
+  // Segment and cohort writes. The handlers check canUpdateWebsite (canDeleteWebsite for DELETE).
+  {
+    method: 'POST',
+    path: '/api/websites/{websiteId}/segments',
+    load: () => import('@/app/api/websites/[websiteId]/segments/route'),
+  },
+  {
+    method: 'POST',
+    path: '/api/websites/{websiteId}/segments/{segmentId}',
+    load: () => import('@/app/api/websites/[websiteId]/segments/[segmentId]/route'),
+  },
+  {
+    method: 'DELETE',
+    path: '/api/websites/{websiteId}/segments/{segmentId}',
+    load: () => import('@/app/api/websites/[websiteId]/segments/[segmentId]/route'),
+  },
   {
     method: 'GET',
     path: '/api/websites/{websiteId}/annotations',

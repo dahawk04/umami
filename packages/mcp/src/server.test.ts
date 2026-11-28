@@ -9,6 +9,7 @@ const WEBSITE_ID = '6f2a7e0e-2b0f-4b3f-9f0a-1234567890ab';
 const SESSION_ID = '0b3b6c2e-1f4a-4d0c-9a5e-abcdefabcdef';
 const FUNNEL_ID = '1a2b3c4d-0000-4000-8000-000000000001';
 const GOAL_ID = '1a2b3c4d-0000-4000-8000-000000000002';
+const SEGMENT_ID = '1a2b3c4d-0000-4000-8000-000000000003';
 
 type Handler = (url: URL, init?: RequestInit) => { status?: number; body: unknown };
 
@@ -60,9 +61,23 @@ describe('createUmamiMcpServer', () => {
     if (method !== 'GET') {
       const isGoal = path.startsWith(`/api/websites/${WEBSITE_ID}/goals`);
       const isFunnel = path.startsWith(`/api/websites/${WEBSITE_ID}/funnels`);
+      const isSegment = path.startsWith(`/api/websites/${WEBSITE_ID}/segments`);
 
-      if (method === 'DELETE' && (isGoal || isFunnel)) {
+      if (method === 'DELETE' && (isGoal || isFunnel || isSegment)) {
         return { body: { ok: true } };
+      }
+
+      if (method === 'POST' && isSegment) {
+        const sent = JSON.parse(String(init?.body ?? '{}'));
+
+        return {
+          body: {
+            id: path.endsWith(SEGMENT_ID) ? SEGMENT_ID : 'new-segment',
+            websiteId: WEBSITE_ID,
+            ...sent,
+            createdAt: '2024-01-01T00:00:00.000Z',
+          },
+        };
       }
 
       if (method === 'POST' && (isGoal || isFunnel)) {
@@ -453,7 +468,7 @@ describe('createUmamiMcpServer', () => {
     await harness.server.close();
   });
 
-  test('registers the expected tools and marks only goal/funnel tools as writes', async () => {
+  test('registers the expected tools and marks only definition tools as writes', async () => {
     const { tools } = await harness.client.listTools();
     const names = tools.map(tool => tool.name).sort();
     const writes = new Set([
@@ -463,6 +478,11 @@ describe('createUmamiMcpServer', () => {
       'create_funnel',
       'update_funnel',
       'delete_funnel',
+      'create_segment',
+      'update_segment',
+      'create_cohort',
+      'update_cohort',
+      'delete_segment',
     ]);
 
     expect(names).toEqual(
@@ -605,6 +625,113 @@ describe('createUmamiMcpServer', () => {
     expect(harness.calls.map(call => [call.init?.method, call.url.pathname])).toEqual([
       ['POST', `/api/websites/${WEBSITE_ID}/funnels/${FUNNEL_ID}`],
       ['DELETE', `/api/websites/${WEBSITE_ID}/goals/${GOAL_ID}`],
+    ]);
+  });
+
+  test('create_segment saves field and session property filters', async () => {
+    const result = await harness.client.callTool({
+      name: 'create_segment',
+      arguments: {
+        websiteId: WEBSITE_ID,
+        name: 'iOS Pro',
+        filters: [{ name: 'tag', operator: 'eq', value: 'ios' }],
+        sessionPropertyFilters: [{ property: 'plan', operator: 'eq', value: 'pro' }],
+      },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      created: true,
+      segment: { id: 'new-segment', name: 'iOS Pro', type: 'segment' },
+    });
+    expect(harness.calls[0].init?.method).toBe('POST');
+    expect(harness.calls[0].url.pathname).toBe(`/api/websites/${WEBSITE_ID}/segments`);
+    expect(JSON.parse(String(harness.calls[0].init?.body))).toMatchObject({
+      type: 'segment',
+      name: 'iOS Pro',
+      parameters: {
+        filters: [{ name: 'tag', operator: 'eq', value: 'ios' }],
+        sessionPropertyFilters: [
+          { propertyName: 'plan', dataType: 1, operator: 'eq', value: 'pro' },
+        ],
+      },
+    });
+  });
+
+  test('create_segment rejects an empty segment without calling the API', async () => {
+    const result = await harness.client.callTool({
+      name: 'create_segment',
+      arguments: { websiteId: WEBSITE_ID, name: 'Everyone' },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(harness.calls).toHaveLength(0);
+  });
+
+  test('create_cohort saves the action and date range', async () => {
+    const result = await harness.client.callTool({
+      name: 'create_cohort',
+      arguments: {
+        websiteId: WEBSITE_ID,
+        name: 'Signed up in the last 30 days',
+        action: { type: 'event', value: 'signup_completed' },
+        dateRange: '30day',
+      },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ created: true, cohort: { type: 'cohort' } });
+    expect(JSON.parse(String(harness.calls[0].init?.body))).toMatchObject({
+      type: 'cohort',
+      name: 'Signed up in the last 30 days',
+      parameters: {
+        action: { type: 'event', value: 'signup_completed' },
+        dateRange: '30day',
+        filters: [],
+      },
+    });
+  });
+
+  test('create_cohort rejects an unknown date range format', async () => {
+    const result = await harness.client.callTool({
+      name: 'create_cohort',
+      arguments: {
+        websiteId: WEBSITE_ID,
+        name: 'Bad',
+        action: { type: 'event', value: 'signup_completed' },
+        dateRange: 'last month',
+      },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(harness.calls).toHaveLength(0);
+  });
+
+  test('update and delete hit the saved segment routes', async () => {
+    const updated = await harness.client.callTool({
+      name: 'update_cohort',
+      arguments: {
+        websiteId: WEBSITE_ID,
+        segmentId: SEGMENT_ID,
+        name: 'Recent signups',
+        action: { type: 'event', value: 'signup_completed' },
+        dateRange: '7day',
+      },
+    });
+    const deleted = await harness.client.callTool({
+      name: 'delete_segment',
+      arguments: { websiteId: WEBSITE_ID, segmentId: SEGMENT_ID },
+    });
+
+    expect(updated.structuredContent).toMatchObject({ updated: true, cohort: { id: SEGMENT_ID } });
+    expect(deleted.structuredContent).toEqual({
+      websiteId: WEBSITE_ID,
+      deleted: true,
+      segmentId: SEGMENT_ID,
+    });
+    expect(harness.calls.map(call => [call.init?.method, call.url.pathname])).toEqual([
+      ['POST', `/api/websites/${WEBSITE_ID}/segments/${SEGMENT_ID}`],
+      ['DELETE', `/api/websites/${WEBSITE_ID}/segments/${SEGMENT_ID}`],
     ]);
   });
 

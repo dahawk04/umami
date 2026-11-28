@@ -14,9 +14,9 @@ Workflow:
 2. If unsure what dates have data, call get_website_daterange first.
 3. Use get_website_stats for totals, get_website_traffic for trends over time, get_website_metrics for rankings (top pages, referrers, countries, browsers, campaigns, events), get_realtime for current visitors, get_event_stats / get_event_series for custom event totals and trends, get_event_properties to explore the custom data sent with events, get_session_stats for session counts, get_events / get_sessions / get_session to inspect individual activity, get_annotations to explain spikes with the team's dated notes, get_performance for Core Web Vitals, and run_funnel / run_journey / run_retention / run_attribution / get_revenue / get_goals for reports.
 4. Saved definitions: list_funnels finds funnelIds for run_funnel, get_goals reports saved goals, and list_segments finds segment/cohort IDs to pass in filters.
-5. Changing saved definitions: create_goal / update_goal / delete_goal and create_funnel / update_funnel / delete_funnel. Check get_goals or list_funnels first to avoid duplicates, try funnel steps with run_funnel before saving, and confirm with the user before deleting.
+5. Changing saved definitions: create_goal / update_goal / delete_goal, create_funnel / update_funnel / delete_funnel, and create_segment / update_segment / create_cohort / update_cohort / delete_segment. Check get_goals, list_funnels or list_segments first to avoid duplicates, try funnel steps with run_funnel before saving, and confirm with the user before deleting. Journeys, retention, attribution and revenue are not saved objects in Umami: run them on demand, scoped with a saved segment or cohort when useful.
 
-Dates are ISO 8601 strings; endAt defaults to now. Results are paginated where noted — request another page rather than a huge pageSize. Only the six goal and funnel tools change anything; every other tool is read-only.`;
+Dates are ISO 8601 strings; endAt defaults to now. Results are paginated where noted — request another page rather than a huge pageSize. Only the create_, update_ and delete_ tools change anything; every other tool is read-only.`;
 
 export interface CreateUmamiMcpServerOptions {
   /** API client carrying the caller's credentials. The MCP server never touches storage directly. */

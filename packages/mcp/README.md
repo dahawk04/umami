@@ -46,9 +46,16 @@ user/team permission checks as the web app.
 | `create_funnel`       | Save a 2–8 step funnel; event steps can filter on event data.           |
 | `update_funnel`       | Replace a saved funnel's steps, window, name and description.           |
 | `delete_funnel`       | Delete a saved funnel (events are kept).                                |
+| `create_segment`      | Save a segment: field filters and/or session property filters.          |
+| `update_segment`      | Replace a saved segment's name and filters.                             |
+| `create_cohort`       | Save a cohort: visitors who did a page visit or event in a date range.  |
+| `update_cohort`       | Replace a saved cohort's action, date range, filters and name.          |
+| `delete_segment`      | Delete a saved segment or cohort (visitor data is kept).                |
 
-These six tools are the only ones that change anything; every other tool is read-only. They use
-the same routes as the dashboard, so the key's user must be allowed to update the website. Use
+These eleven tools are the only ones that change anything; every other tool is read-only. They use
+the same routes as the dashboard, so the key's user must be allowed to update the website
+(`delete_segment` needs delete rights). Journeys, retention, attribution and revenue are not saved
+objects in Umami, so they have no write tools: run them on demand, scoped by a segment or cohort. Use
 `coreTools` + `reportTools` instead of `allTools` for a read-only server.
 
 Dates are ISO 8601; results are paginated with a hard cap on page size.
