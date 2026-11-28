@@ -1,5 +1,10 @@
 import type { AnyToolDefinition } from '../lib/tool';
-import { getAnnotations } from './annotations';
+import {
+  createAnnotation,
+  deleteAnnotation,
+  getAnnotations,
+  updateAnnotation,
+} from './annotations';
 import { getWebsiteDateRange } from './daterange';
 import {
   createFunnel,
@@ -64,7 +69,7 @@ export const reportTools: AnyToolDefinition[] = [
   getPerformance,
 ];
 
-/** Tools that create, change or delete saved goals, funnels, segments and cohorts. */
+/** Tools that create, change or delete saved goals, funnels, segments, cohorts and annotations. */
 export const writeTools: AnyToolDefinition[] = [
   createGoal,
   updateGoal,
@@ -77,12 +82,18 @@ export const writeTools: AnyToolDefinition[] = [
   createCohort,
   updateCohort,
   deleteSegment,
+  createAnnotation,
+  updateAnnotation,
+  deleteAnnotation,
 ];
 
 export const allTools: AnyToolDefinition[] = [...coreTools, ...reportTools, ...writeTools];
 
 export {
+  createAnnotation,
   createCohort,
+  deleteAnnotation,
+  updateAnnotation,
   createFunnel,
   createGoal,
   createSegment,

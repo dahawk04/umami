@@ -211,6 +211,22 @@ export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
     path: '/api/websites/{websiteId}/annotations',
     load: () => import('@/app/api/websites/[websiteId]/annotations/route'),
   },
+  // Annotation writes. The handlers check canUpdateWebsite.
+  {
+    method: 'POST',
+    path: '/api/websites/{websiteId}/annotations',
+    load: () => import('@/app/api/websites/[websiteId]/annotations/route'),
+  },
+  {
+    method: 'POST',
+    path: '/api/websites/{websiteId}/annotations/{annotationId}',
+    load: () => import('@/app/api/websites/[websiteId]/annotations/[annotationId]/route'),
+  },
+  {
+    method: 'DELETE',
+    path: '/api/websites/{websiteId}/annotations/{annotationId}',
+    load: () => import('@/app/api/websites/[websiteId]/annotations/[annotationId]/route'),
+  },
   {
     method: 'GET',
     path: '/api/websites/{websiteId}/performance/stats',

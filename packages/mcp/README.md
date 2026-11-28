@@ -51,8 +51,11 @@ user/team permission checks as the web app.
 | `create_cohort`       | Save a cohort: visitors who did a page visit or event in a date range.  |
 | `update_cohort`       | Replace a saved cohort's action, date range, filters and name.          |
 | `delete_segment`      | Delete a saved segment or cohort (visitor data is kept).                |
+| `create_annotation`   | Add a dated note to the timeline, e.g. a release or campaign.           |
+| `update_annotation`   | Replace an annotation's date and note.                                  |
+| `delete_annotation`   | Delete an annotation.                                                   |
 
-These eleven tools are the only ones that change anything; every other tool is read-only. They use
+These fourteen tools are the only ones that change anything; every other tool is read-only. They use
 the same routes as the dashboard, so the key's user must be allowed to update the website
 (`delete_segment` needs delete rights). Journeys, retention, attribution and revenue are not saved
 objects in Umami, so they have no write tools: run them on demand, scoped by a segment or cohort. Use

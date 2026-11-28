@@ -10,6 +10,7 @@ const SESSION_ID = '0b3b6c2e-1f4a-4d0c-9a5e-abcdefabcdef';
 const FUNNEL_ID = '1a2b3c4d-0000-4000-8000-000000000001';
 const GOAL_ID = '1a2b3c4d-0000-4000-8000-000000000002';
 const SEGMENT_ID = '1a2b3c4d-0000-4000-8000-000000000003';
+const ANNOTATION_ID = '1a2b3c4d-0000-4000-8000-000000000004';
 
 type Handler = (url: URL, init?: RequestInit) => { status?: number; body: unknown };
 
@@ -62,9 +63,24 @@ describe('createUmamiMcpServer', () => {
       const isGoal = path.startsWith(`/api/websites/${WEBSITE_ID}/goals`);
       const isFunnel = path.startsWith(`/api/websites/${WEBSITE_ID}/funnels`);
       const isSegment = path.startsWith(`/api/websites/${WEBSITE_ID}/segments`);
+      const isAnnotation = path.startsWith(`/api/websites/${WEBSITE_ID}/annotations`);
 
-      if (method === 'DELETE' && (isGoal || isFunnel || isSegment)) {
+      if (method === 'DELETE' && (isGoal || isFunnel || isSegment || isAnnotation)) {
         return { body: { ok: true } };
+      }
+
+      if (method === 'POST' && isAnnotation) {
+        const sent = JSON.parse(String(init?.body ?? '{}'));
+
+        return {
+          body: {
+            id: path.endsWith(ANNOTATION_ID) ? ANNOTATION_ID : 'new-annotation',
+            websiteId: WEBSITE_ID,
+            ...sent,
+            date: '2026-11-28T00:00:00.000Z',
+            createdAt: '2026-11-28T00:00:00.000Z',
+          },
+        };
       }
 
       if (method === 'POST' && isSegment) {
@@ -483,6 +499,9 @@ describe('createUmamiMcpServer', () => {
       'create_cohort',
       'update_cohort',
       'delete_segment',
+      'create_annotation',
+      'update_annotation',
+      'delete_annotation',
     ]);
 
     expect(names).toEqual(
@@ -625,6 +644,57 @@ describe('createUmamiMcpServer', () => {
     expect(harness.calls.map(call => [call.init?.method, call.url.pathname])).toEqual([
       ['POST', `/api/websites/${WEBSITE_ID}/funnels/${FUNNEL_ID}`],
       ['DELETE', `/api/websites/${WEBSITE_ID}/goals/${GOAL_ID}`],
+    ]);
+  });
+
+  test('create_annotation posts a dated note and returns it', async () => {
+    const result = await harness.client.callTool({
+      name: 'create_annotation',
+      arguments: { websiteId: WEBSITE_ID, date: '2026-11-28', note: 'Shipped realtor signup tracking' },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      created: true,
+      annotation: { id: 'new-annotation', note: 'Shipped realtor signup tracking', allDay: true },
+    });
+    expect(harness.calls[0].init?.method).toBe('POST');
+    expect(harness.calls[0].url.pathname).toBe(`/api/websites/${WEBSITE_ID}/annotations`);
+    expect(JSON.parse(String(harness.calls[0].init?.body))).toMatchObject({
+      date: '2026-11-28',
+      note: 'Shipped realtor signup tracking',
+      allDay: true,
+    });
+  });
+
+  test('create_annotation rejects a date it cannot read without calling the API', async () => {
+    const result = await harness.client.callTool({
+      name: 'create_annotation',
+      arguments: { websiteId: WEBSITE_ID, date: 'last Tuesday', note: 'Launch' },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(harness.calls).toHaveLength(0);
+  });
+
+  test('update and delete hit the annotation routes', async () => {
+    await harness.client.callTool({
+      name: 'update_annotation',
+      arguments: { websiteId: WEBSITE_ID, annotationId: ANNOTATION_ID, date: '2026-11-27', note: 'Launch' },
+    });
+    const deleted = await harness.client.callTool({
+      name: 'delete_annotation',
+      arguments: { websiteId: WEBSITE_ID, annotationId: ANNOTATION_ID },
+    });
+
+    expect(deleted.structuredContent).toEqual({
+      websiteId: WEBSITE_ID,
+      deleted: true,
+      annotationId: ANNOTATION_ID,
+    });
+    expect(harness.calls.map(call => [call.init?.method, call.url.pathname])).toEqual([
+      ['POST', `/api/websites/${WEBSITE_ID}/annotations/${ANNOTATION_ID}`],
+      ['DELETE', `/api/websites/${WEBSITE_ID}/annotations/${ANNOTATION_ID}`],
     ]);
   });
 
