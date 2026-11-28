@@ -53,8 +53,38 @@ async function connect(harness: ReturnType<typeof createHarness>) {
 describe('createUmamiMcpServer', () => {
   let harness: ReturnType<typeof createHarness>;
 
-  const routes: Handler = url => {
+  const routes: Handler = (url, init) => {
     const path = url.pathname;
+    const method = (init?.method ?? 'GET').toUpperCase();
+
+    if (method !== 'GET') {
+      const isGoal = path.startsWith(`/api/websites/${WEBSITE_ID}/goals`);
+      const isFunnel = path.startsWith(`/api/websites/${WEBSITE_ID}/funnels`);
+
+      if (method === 'DELETE' && (isGoal || isFunnel)) {
+        return { body: { ok: true } };
+      }
+
+      if (method === 'POST' && (isGoal || isFunnel)) {
+        const sent = JSON.parse(String(init?.body ?? '{}'));
+        const id = path.endsWith(GOAL_ID)
+          ? GOAL_ID
+          : path.endsWith(FUNNEL_ID)
+            ? FUNNEL_ID
+            : 'new-id';
+
+        return {
+          body: {
+            id,
+            websiteId: WEBSITE_ID,
+            type: isGoal ? 'goal' : 'funnel',
+            ...sent,
+            createdAt: '2024-01-01T00:00:00.000Z',
+            updatedAt: '2024-01-02T00:00:00.000Z',
+          },
+        };
+      }
+    }
 
     if (path === '/api/websites') {
       return {
@@ -423,9 +453,17 @@ describe('createUmamiMcpServer', () => {
     await harness.server.close();
   });
 
-  test('registers the expected read-only tools', async () => {
+  test('registers the expected tools and marks only goal/funnel tools as writes', async () => {
     const { tools } = await harness.client.listTools();
     const names = tools.map(tool => tool.name).sort();
+    const writes = new Set([
+      'create_goal',
+      'update_goal',
+      'delete_goal',
+      'create_funnel',
+      'update_funnel',
+      'delete_funnel',
+    ]);
 
     expect(names).toEqual(
       [
@@ -452,14 +490,122 @@ describe('createUmamiMcpServer', () => {
         'run_retention',
         'run_attribution',
         'get_revenue',
+        ...writes,
       ].sort(),
     );
 
     for (const tool of tools) {
-      expect(tool.annotations?.readOnlyHint).toBe(true);
-      expect(tool.annotations?.destructiveHint).toBe(false);
+      expect(tool.annotations?.readOnlyHint).toBe(!writes.has(tool.name));
+      expect(tool.annotations?.destructiveHint).toBe(
+        tool.name.startsWith('update_') || tool.name.startsWith('delete_'),
+      );
       expect(tool.description?.length ?? 0).toBeGreaterThan(40);
     }
+  });
+
+  test('create_goal posts the goal definition and returns the saved goal', async () => {
+    const result = await harness.client.callTool({
+      name: 'create_goal',
+      arguments: {
+        websiteId: WEBSITE_ID,
+        name: 'Signup completed',
+        type: 'event',
+        value: 'signup_completed',
+      },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      created: true,
+      goal: {
+        id: 'new-id',
+        name: 'Signup completed',
+        parameters: { type: 'event', value: 'signup_completed' },
+      },
+    });
+    expect(harness.calls).toHaveLength(1);
+    expect(harness.calls[0].init?.method).toBe('POST');
+    expect(harness.calls[0].url.pathname).toBe(`/api/websites/${WEBSITE_ID}/goals`);
+    expect(JSON.parse(String(harness.calls[0].init?.body))).toMatchObject({
+      name: 'Signup completed',
+      parameters: { type: 'event', value: 'signup_completed' },
+    });
+  });
+
+  test('create_funnel sends steps with event-data filters and a default window', async () => {
+    const steps = [
+      { type: 'path', value: '/realtor' },
+      {
+        type: 'event',
+        value: 'register_viewed',
+        filters: [{ property: 'account_type', operator: 'eq', value: 'realtor' }],
+      },
+      {
+        type: 'event',
+        value: 'signup_completed',
+        filters: [{ property: 'account_type', operator: 'eq', value: 'realtor' }],
+      },
+    ];
+    const result = await harness.client.callTool({
+      name: 'create_funnel',
+      arguments: { websiteId: WEBSITE_ID, name: 'Realtor signup', steps },
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(String(harness.calls[0].init?.body))).toMatchObject({
+      name: 'Realtor signup',
+      parameters: { steps, window: 60 },
+    });
+    expect(harness.calls[0].url.pathname).toBe(`/api/websites/${WEBSITE_ID}/funnels`);
+  });
+
+  test('create_funnel rejects filters on page-path steps without calling the API', async () => {
+    const result = await harness.client.callTool({
+      name: 'create_funnel',
+      arguments: {
+        websiteId: WEBSITE_ID,
+        name: 'Bad',
+        steps: [
+          { type: 'path', value: '/', filters: [{ property: 'x', operator: 'eq', value: 'y' }] },
+          { type: 'event', value: 'signup_completed' },
+        ],
+      },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(harness.calls).toHaveLength(0);
+  });
+
+  test('update and delete hit the saved goal and funnel routes', async () => {
+    const updated = await harness.client.callTool({
+      name: 'update_funnel',
+      arguments: {
+        websiteId: WEBSITE_ID,
+        funnelId: FUNNEL_ID,
+        name: 'Checkout',
+        steps: [
+          { type: 'path', value: '/cart' },
+          { type: 'event', value: 'purchase' },
+        ],
+        windowMinutes: 120,
+      },
+    });
+    const deleted = await harness.client.callTool({
+      name: 'delete_goal',
+      arguments: { websiteId: WEBSITE_ID, goalId: GOAL_ID },
+    });
+
+    expect(updated.isError).toBeFalsy();
+    expect(updated.structuredContent).toMatchObject({ updated: true, funnel: { id: FUNNEL_ID } });
+    expect(deleted.structuredContent).toEqual({
+      websiteId: WEBSITE_ID,
+      deleted: true,
+      goalId: GOAL_ID,
+    });
+    expect(harness.calls.map(call => [call.init?.method, call.url.pathname])).toEqual([
+      ['POST', `/api/websites/${WEBSITE_ID}/funnels/${FUNNEL_ID}`],
+      ['DELETE', `/api/websites/${WEBSITE_ID}/goals/${GOAL_ID}`],
+    ]);
   });
 
   test('list_websites returns structured websites and pagination', async () => {

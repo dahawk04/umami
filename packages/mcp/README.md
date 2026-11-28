@@ -2,7 +2,8 @@
 
 [Model Context Protocol](https://modelcontextprotocol.io) server for [Umami](https://umami.is)
 analytics. Lets Claude, ChatGPT, Cursor and other MCP clients answer questions about your
-website traffic using read-only tools that call the Umami API through `@umami/api-client`.
+website traffic, and manage saved goals and funnels, using tools that call the Umami API through
+`@umami/api-client`.
 
 The MCP server never talks to a database; every tool goes through the public API and the same
 user/team permission checks as the web app.
@@ -35,7 +36,22 @@ user/team permission checks as the web app.
 | `get_revenue`         | Revenue totals, series and breakdowns.                                  |
 | `get_performance`     | Core Web Vitals (LCP, INP, CLS, FCP, TTFB) percentiles, trend, breakdown. |
 
-All tools are read-only. Dates are ISO 8601; results are paginated with a hard cap on page size.
+### Write tools
+
+| Tool                  | Purpose                                                                 |
+| --------------------- | ----------------------------------------------------------------------- |
+| `create_goal`         | Save a goal: a page path or custom event that counts as a conversion.   |
+| `update_goal`         | Replace a saved goal's name, description and target.                    |
+| `delete_goal`         | Delete a saved goal (events are kept).                                  |
+| `create_funnel`       | Save a 2–8 step funnel; event steps can filter on event data.           |
+| `update_funnel`       | Replace a saved funnel's steps, window, name and description.           |
+| `delete_funnel`       | Delete a saved funnel (events are kept).                                |
+
+These six tools are the only ones that change anything; every other tool is read-only. They use
+the same routes as the dashboard, so the key's user must be allowed to update the website. Use
+`coreTools` + `reportTools` instead of `allTools` for a read-only server.
+
+Dates are ISO 8601; results are paginated with a hard cap on page size.
 
 ## Remote: Umami Cloud
 
@@ -68,8 +84,8 @@ Authorization: Bearer umami_<your-api-key>
 ```
 
 Use a client that supports bearer tokens or custom authorization headers. The endpoint accepts
-self-hosted API keys; browser login tokens are not supported. Tools are read-only and respect
-the key owner's existing user/team permissions. Revoke the key in Settings to disconnect access.
+self-hosted API keys; browser login tokens are not supported. Tools respect the key owner's
+existing user/team permissions; only the goal and funnel write tools change data. Revoke the key in Settings to disconnect access.
 MCP is disabled by default. Set `MCP_ENABLED=1` to enable the endpoint.
 
 ## Local / stdio

@@ -1,6 +1,14 @@
 import type { AnyToolDefinition } from '../lib/tool';
 import { getAnnotations } from './annotations';
 import { getWebsiteDateRange } from './daterange';
+import {
+  createFunnel,
+  createGoal,
+  deleteFunnel,
+  deleteGoal,
+  updateFunnel,
+  updateGoal,
+} from './definitions';
 import { getEventProperties } from './event-properties';
 import { getEventSeries, getEventStats } from './event-stats';
 import { getEvents } from './events';
@@ -49,9 +57,23 @@ export const reportTools: AnyToolDefinition[] = [
   getPerformance,
 ];
 
-export const allTools: AnyToolDefinition[] = [...coreTools, ...reportTools];
+/** Tools that create, change or delete saved goals and funnels. */
+export const writeTools: AnyToolDefinition[] = [
+  createGoal,
+  updateGoal,
+  deleteGoal,
+  createFunnel,
+  updateFunnel,
+  deleteFunnel,
+];
+
+export const allTools: AnyToolDefinition[] = [...coreTools, ...reportTools, ...writeTools];
 
 export {
+  createFunnel,
+  createGoal,
+  deleteFunnel,
+  deleteGoal,
   getAnnotations,
   getEventProperties,
   getEventSeries,
@@ -75,4 +97,6 @@ export {
   runFunnel,
   runJourney,
   runRetention,
+  updateFunnel,
+  updateGoal,
 };
